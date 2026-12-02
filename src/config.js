@@ -9,6 +9,7 @@ const PUBLIC_ORIGINAL_PHOTO_FOLDER = 'photos-original';
 const INSTANT_STATUS = {
   PENDING: 'Pending',
   DONE: 'Done',
+  FAILED: 'Failed',
 };
 const DEFAULT_RESIZED_WIDTH = 140;
 const DEFAULT_RESIZED_HEIGHT = 140;
