@@ -6,13 +6,15 @@ const Instant = require('../models/instant');
 const exifParser = require('exif-parser');
 const multer = require('multer');
 const utils = require('../utils');
-const sendInstantToJobQueue = require('../rabbitmq/sendInstantToJobQueue');
+const createResizeJobPublisher = require('../rabbitmq/createResizeJobPublisher');
 
 const {
   RABBITMQ_SERVER_URL,
   RESIZE_IMAGE_QUEUE_NAME,
   SERVER_URL,
 } = process.env;
+
+const publishResizeJob = createResizeJobPublisher(RABBITMQ_SERVER_URL, RESIZE_IMAGE_QUEUE_NAME);
 
 const {
   PUBLIC_ORIGINAL_PHOTO_FOLDER,
@@ -87,7 +89,7 @@ async function postInstant(req, res) {
       uploadedPath: path.join('src', UPLOADS_FOLDER, file.filename),
     };
 
-    await sendInstantToJobQueue(RABBITMQ_SERVER_URL, RESIZE_IMAGE_QUEUE_NAME, jobData);
+    await publishResizeJob(jobData);
 
     res.json({
       message: 'Instant successfully added!',
