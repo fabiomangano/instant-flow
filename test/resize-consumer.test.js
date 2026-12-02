@@ -71,12 +71,15 @@ describe('resize consumer', function() {
       }
     };
     Jimp.read = async() => ({
-      cover: () => ({
-        writeAsync: async() => {
-          events.push('write thumbnail');
-          if (writeError) throw writeError;
-        },
-      }),
+      bitmap: {width: 280, height: 210},
+      resize(width, height) {
+        this.bitmap = {width, height};
+        return this;
+      },
+      async writeAsync() {
+        events.push('write thumbnail');
+        if (writeError) throw writeError;
+      },
     });
     console.error = () => {};
 
@@ -104,7 +107,7 @@ describe('resize consumer', function() {
       status: 'Done',
       url: 'http://example.test/photos/photo.jpg',
       width: 140,
-      height: 140,
+      height: 105,
     });
   });
 

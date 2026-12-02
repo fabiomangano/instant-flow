@@ -3,8 +3,6 @@ const Instant = require('../models/instant');
 const {
   PUBLIC_PHOTO_FOLDER,
   INSTANT_STATUS,
-  DEFAULT_RESIZED_WIDTH,
-  DEFAULT_RESIZED_HEIGHT,
 } = require('../config');
 const {
   resizeImage,
@@ -29,9 +27,9 @@ async function resizePendingInstant({id, uploadedPath, filename}, serverUrl, red
   const pendingInstant = {_id: id, status: INSTANT_STATUS.PENDING};
   if (!await Instant.exists(pendingInstant)) return {ack: true};
 
-  let thumbnailFilename;
+  let thumbnail;
   try {
-    thumbnailFilename = await resizeImage({uploadedPath, filename});
+    thumbnail = await resizeImage({uploadedPath, filename});
   } catch (err) {
     console.error(`Could not resize photo for instant ${id}`, err);
     if (!redelivered) return {ack: false, requeue: true};
@@ -42,10 +40,10 @@ async function resizePendingInstant({id, uploadedPath, filename}, serverUrl, red
 
   await Instant.updateOne(pendingInstant, {
     $set: {
-      url: `${serverUrl}/${PUBLIC_PHOTO_FOLDER}/${thumbnailFilename}`,
+      url: `${serverUrl}/${PUBLIC_PHOTO_FOLDER}/${thumbnail.filename}`,
       status: INSTANT_STATUS.DONE,
-      height: DEFAULT_RESIZED_HEIGHT,
-      width: DEFAULT_RESIZED_WIDTH,
+      height: thumbnail.height,
+      width: thumbnail.width,
     },
   });
   return {ack: true};
