@@ -9,6 +9,7 @@ const {
 } = require('./config');
 
 const createInstantsRouter = require('./routes/instants');
+const {HttpError, handleHttpError} = require('./routes/httpErrors');
 
 function createApp({serverUrl, resizeJobs}) {
   const app = express();
@@ -23,6 +24,8 @@ function createApp({serverUrl, resizeJobs}) {
 
   // Use instants routes on app
   app.use('/api/v1/instants', createInstantsRouter(resizeJobs, serverUrl));
+  app.use('/api/v1', (req, res, next) => next(new HttpError(404, 'ROUTE_NOT_FOUND', 'API route not found.')));
+  app.use(handleHttpError);
 
   return app;
 }

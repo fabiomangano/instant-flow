@@ -108,6 +108,15 @@ describe('resize consumer', function() {
     });
   });
 
+  it('stores the PNG thumbnail URL for a GIF original', async function() {
+    const gifJob = {...job, filename: 'photo.gif', uploadedPath: 'src/uploads/photo.gif'};
+    const msg = delivery(false, JSON.stringify(gifJob));
+    await consume(msg);
+
+    assert.strictEqual(instant.url, 'http://example.test/photos/photo.gif.png');
+    assert.deepStrictEqual(settlements, [{msg, type: 'ack', status: 'Done'}]);
+  });
+
   it('requeues the first write failure and can complete on redelivery', async function() {
     writeError = new Error('Temporary write error');
     const first = delivery();

@@ -29,8 +29,9 @@ async function resizePendingInstant({id, uploadedPath, filename}, serverUrl, red
   const pendingInstant = {_id: id, status: INSTANT_STATUS.PENDING};
   if (!await Instant.exists(pendingInstant)) return {ack: true};
 
+  let thumbnailFilename;
   try {
-    await resizeImage({uploadedPath, filename});
+    thumbnailFilename = await resizeImage({uploadedPath, filename});
   } catch (err) {
     console.error(`Could not resize photo for instant ${id}`, err);
     if (!redelivered) return {ack: false, requeue: true};
@@ -41,7 +42,7 @@ async function resizePendingInstant({id, uploadedPath, filename}, serverUrl, red
 
   await Instant.updateOne(pendingInstant, {
     $set: {
-      url: `${serverUrl}/${PUBLIC_PHOTO_FOLDER}/${filename}`,
+      url: `${serverUrl}/${PUBLIC_PHOTO_FOLDER}/${thumbnailFilename}`,
       status: INSTANT_STATUS.DONE,
       height: DEFAULT_RESIZED_HEIGHT,
       width: DEFAULT_RESIZED_WIDTH,
