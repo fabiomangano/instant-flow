@@ -1,6 +1,4 @@
-require('dotenv').config();
 const express = require('express');
-const router = express.Router();
 
 const {
   getInstants,
@@ -8,8 +6,12 @@ const {
   getInstant,
 } = require('./controllers');
 
-router.get('/', getInstants);
-router.post('/', postInstant);
-router.get('/:id', getInstant);
+function createInstantsRouter(resizeJobs, serverUrl) {
+  const router = express.Router();
+  router.get('/', getInstants);
+  router.post('/', (req, res) => postInstant(req, res, resizeJobs, serverUrl));
+  router.get('/:id', getInstant);
+  return router;
+}
 
-module.exports = router;
+module.exports = createInstantsRouter;

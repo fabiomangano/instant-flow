@@ -1,4 +1,3 @@
-require('dotenv').config();
 const path = require('path');
 const util = require('util');
 const fs = require('fs');
@@ -6,15 +5,6 @@ const Instant = require('../models/instant');
 const exifParser = require('exif-parser');
 const multer = require('multer');
 const utils = require('../utils');
-const createResizeJobPublisher = require('../rabbitmq/createResizeJobPublisher');
-
-const {
-  RABBITMQ_SERVER_URL,
-  RESIZE_IMAGE_QUEUE_NAME,
-  SERVER_URL,
-} = process.env;
-
-const publishResizeJob = createResizeJobPublisher(RABBITMQ_SERVER_URL, RESIZE_IMAGE_QUEUE_NAME);
 
 const {
   PUBLIC_ORIGINAL_PHOTO_FOLDER,
@@ -64,7 +54,7 @@ async function getInstant(req, res) {
   }
 }
 
-async function postInstant(req, res) {
+async function postInstant(req, res, resizeJobs, serverUrl) {
   try {
     await upload(req, res);
     const {file, body} = req;
@@ -72,24 +62,15 @@ async function postInstant(req, res) {
     const parser = exifParser.create(image);
     const exif = parser.parse(file.filename);
 
-    const newInstant = new Instant({
-      uploaded: `${SERVER_URL}/${PUBLIC_ORIGINAL_PHOTO_FOLDER}/${file.filename}`,
+    const savedInstant = await resizeJobs.saveAndPublish({
+      uploaded: `${serverUrl}/${PUBLIC_ORIGINAL_PHOTO_FOLDER}/${file.filename}`,
+      uploadFilename: file.filename,
       name: body.name,
       createdBy: body.createdBy,
       latitude: exif.tags.GPSLatitude,
       longitude: exif.tags.GPSLongitude,
       weight: file.size,
     });
-
-    const savedInstant = await newInstant.save();
-
-    const jobData = {
-      id: savedInstant.id,
-      filename: file.filename,
-      uploadedPath: path.join('src', UPLOADS_FOLDER, file.filename),
-    };
-
-    await publishResizeJob(jobData);
 
     res.json({
       message: 'Instant successfully added!',

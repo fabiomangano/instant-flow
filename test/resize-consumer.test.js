@@ -1,4 +1,5 @@
 const assert = require('assert');
+const EventEmitter = require('events');
 const amqp = require('amqplib');
 const Jimp = require('jimp');
 const Instant = require('../src/models/instant');
@@ -19,6 +20,9 @@ const originalLogError = console.error;
 
 describe('resize consumer', function() {
   let consume;
+  let stop;
+  let closeBrokerConnection;
+  let onSubscribe;
   let instant;
   let events;
   let settlements;
@@ -31,21 +35,33 @@ describe('resize consumer', function() {
     settlements = [];
     writeError = null;
     updateError = null;
+    onSubscribe = null;
 
-    const channel = {
-      assertQueue: async() => {},
-      prefetch: async count => events.push(`prefetch ${count}`),
-      consume: async(queue, callback) => {
-        events.push(`consume ${queue}`);
-        consume = callback;
-      },
-      ack: msg => settlements.push({msg, type: 'ack', status: instant.status}),
-      nack: (msg, allUpTo, requeue) => {
-        settlements.push({msg, type: 'nack', allUpTo, requeue, status: instant.status});
-      },
+    amqp.connect = async() => {
+      const channel = Object.assign(new EventEmitter(), {
+        assertQueue: async() => {},
+        prefetch: async count => events.push(`prefetch ${count}`),
+        consume: async(queue, callback) => {
+          events.push(`consume ${queue}`);
+          consume = callback;
+          if (onSubscribe) onSubscribe();
+        },
+        ack: msg => settlements.push({msg, type: 'ack', status: instant.status}),
+        nack: (msg, allUpTo, requeue) => {
+          settlements.push({msg, type: 'nack', allUpTo, requeue, status: instant.status});
+        },
+      });
+      const connection = new EventEmitter();
+      function disconnect() {
+        channel.emit('close');
+        connection.emit('close');
+      }
+      closeBrokerConnection = disconnect;
+      connection.createChannel = async() => channel;
+      connection.close = async() => disconnect();
+      return connection;
     };
 
-    amqp.connect = async() => ({createChannel: async() => channel});
     Instant.exists = async filter => instant._id === filter._id && instant.status === filter.status;
     Instant.updateOne = async(filter, update) => {
       if (updateError) throw updateError;
@@ -64,10 +80,12 @@ describe('resize consumer', function() {
     });
     console.error = () => {};
 
-    await run('amqp://test', 'resize', 'http://example.test');
+    stop = run('amqp://test', 'resize', 'http://example.test');
+    await new Promise(resolve => setImmediate(resolve));
   });
 
-  afterEach(function() {
+  afterEach(async function() {
+    await stop();
     amqp.connect = originalConnect;
     Jimp.read = originalRead;
     Instant.exists = originalExists;
@@ -169,7 +187,7 @@ describe('resize consumer', function() {
     ]);
   });
 
-  it('rejects invalid payloads without retrying and ignores consumer cancellation', async function() {
+  it('rejects invalid payloads without retrying and handles consumer cancellation', async function() {
     const malformed = delivery(false, '{');
     const incomplete = delivery(false, JSON.stringify({id}));
     await consume(malformed);
@@ -181,5 +199,17 @@ describe('resize consumer', function() {
       {msg: malformed, type: 'nack', allUpTo: false, requeue: false, status: 'Pending'},
       {msg: incomplete, type: 'nack', allUpTo: false, requeue: false, status: 'Pending'},
     ]);
+  });
+
+  it('subscribes again after RabbitMQ closes the connection', async function() {
+    this.timeout(8000);
+    const subscribed = new Promise(resolve => { onSubscribe = resolve; });
+    closeBrokerConnection();
+    await subscribed;
+
+    assert.deepStrictEqual(events, ['prefetch 1', 'consume resize', 'prefetch 1', 'consume resize']);
+    const msg = delivery();
+    await consume(msg);
+    assert.deepStrictEqual(settlements, [{msg, type: 'ack', status: 'Done'}]);
   });
 });

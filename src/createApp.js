@@ -1,6 +1,5 @@
 const bodyParser = require('body-parser');
 const express = require('express');
-const app = express();
 
 const {
   PUBLIC_PHOTO_FOLDER,
@@ -9,19 +8,10 @@ const {
   UPLOADS_FOLDER,
 } = require('./config');
 
-const mongoose = require('./mongoose/init');
-const RMQConsumer = require('./rabbitmq/client');
-const instantsRouter = require('./routes/instants');
+const createInstantsRouter = require('./routes/instants');
 
-function createApp(
-  MONGODB_SERVER_URL,
-  RABBITMQ_SERVER_URL,
-  RESIZE_IMAGE_QUEUE_NAME,
-  SERVER_URL,
-) {
-  // Bootstrap Mongoose and the rabbitmq client
-  mongoose.run(MONGODB_SERVER_URL);
-  RMQConsumer.run(RABBITMQ_SERVER_URL, RESIZE_IMAGE_QUEUE_NAME, SERVER_URL);
+function createApp({serverUrl, resizeJobs}) {
+  const app = express();
 
   // Parse application/json and look for raw text
   app.use(bodyParser.json());
@@ -32,7 +22,7 @@ function createApp(
   app.use(`/${PUBLIC_ORIGINAL_PHOTO_FOLDER}`, express.static(`${__dirname}/${UPLOADS_FOLDER}`));
 
   // Use instants routes on app
-  app.use('/api/v1/instants', instantsRouter);
+  app.use('/api/v1/instants', createInstantsRouter(resizeJobs, serverUrl));
 
   return app;
 }

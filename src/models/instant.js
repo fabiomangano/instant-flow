@@ -19,6 +19,14 @@ const instantSchema = new Schema(
       type: String,
       required: true,
     },
+    uploadFilename: {
+      type: String,
+      select: false,
+    },
+    resizePublishAt: {
+      type: Date,
+      select: false,
+    },
     weight: {
       type: Number,
     },
@@ -48,6 +56,16 @@ const instantSchema = new Schema(
     },
   }
 );
+
+instantSchema.index({status: 1, resizePublishAt: 1, _id: 1});
+
+instantSchema.set('toJSON', {
+  transform(document, instant) {
+    delete instant.uploadFilename;
+    delete instant.resizePublishAt;
+    return instant;
+  },
+});
 
 // Sets the createdAt parameter equal to the current time
 instantSchema.pre('save', next => {

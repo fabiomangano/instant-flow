@@ -1,40 +1,38 @@
 const amqp = require('amqplib');
 
-function connect(url) {
-  return new Promise((resolve, reject) => {
-    amqp.connect(url)
-      .then(conn => resolve(conn))
-      .catch(err => reject(err));
-  });
-}
+async function connection(url, queueName, reconnect) {
+  const conn = await amqp.connect(url);
+  let closing = false;
 
-function createChannel(conn) {
-  return new Promise((resolve, reject) => {
-    conn.createChannel()
-      .then(channel => resolve(channel))
-      .catch(err => reject(err));
-  });
-}
-
-function channelAssertQueue(channel, queueName) {
-  return new Promise((resolve, reject) => {
-    channel.assertQueue(queueName)
-      .then(() => resolve(channel))
-      .catch(err => reject(err));
-  });
-}
-
-async function connection(url, queueName) {
-  let channel;
-  try {
-    const conn = await connect(url);
-    channel = await createChannel(conn);
-    await channelAssertQueue(channel, queueName);
-  } catch (err) {
-    throw new Error(err);
+  async function close() {
+    if (closing) return;
+    closing = true;
+    try {
+      await conn.close();
+    } catch (err) {
+      console.error('Could not close resize consumer connection', err);
+    }
   }
 
-  return channel;
+  conn.on('error', err => console.error('Resize consumer connection error', err));
+  conn.once('close', () => {
+    closing = true;
+    reconnect();
+  });
+
+  try {
+    const channel = await conn.createChannel();
+    channel.on('error', err => console.error('Resize consumer channel error', err));
+    channel.once('close', () => {
+      reconnect();
+      setImmediate(close);
+    });
+    await channel.assertQueue(queueName);
+    return {channel, close};
+  } catch (err) {
+    close();
+    throw err;
+  }
 }
 
 module.exports = connection;
