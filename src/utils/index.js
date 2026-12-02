@@ -16,14 +16,10 @@ const imageFilter = function(req, file, cb) {
 };
 
 async function resizeImage({uploadedPath, filename}) {
-  try {
-    const image = await Jimp.read(uploadedPath);
-    image
-      .cover(DEFAULT_RESIZED_WIDTH, DEFAULT_RESIZED_HEIGHT)
-      .write(`src/${RESIZED_PHOTO_FOLDER}/${filename}`);
-  } catch (err) {
-    throw err;
-  }
+  const image = await Jimp.read(uploadedPath);
+  await image
+    .cover(DEFAULT_RESIZED_WIDTH, DEFAULT_RESIZED_HEIGHT)
+    .writeAsync(`src/${RESIZED_PHOTO_FOLDER}/${filename}`);
 }
 
 module.exports = {
