@@ -79,7 +79,7 @@ async function connectPublisher(url, queueName, invalidate) {
       invalidate();
       setImmediate(closeConnection);
     });
-    return publish;
+    return {publish, close: closeConnection};
   } catch (err) {
     await closeConnection();
     throw err;
@@ -88,8 +88,11 @@ async function connectPublisher(url, queueName, invalidate) {
 
 function createResizeJobPublisher(url, queueName) {
   let publisher;
+  let closed = false;
 
-  return async function publishResizeJob(job) {
+  async function publishResizeJob(job) {
+    if (closed) throw new Error('Resize publisher is closed');
+
     if (!publisher) {
       const invalidate = () => {
         if (publisher === opening) publisher = undefined;
@@ -101,9 +104,20 @@ function createResizeJobPublisher(url, queueName) {
       publisher = opening;
     }
 
-    const publish = await publisher;
+    const {publish} = await publisher;
+    if (closed) throw new Error('Resize publisher is closed');
     return publish(job);
-  };
+  }
+
+  async function close() {
+    closed = true;
+    if (!publisher) return;
+
+    const active = await publisher.catch(() => undefined);
+    if (active) await active.close();
+  }
+
+  return {publish: publishResizeJob, close};
 }
 
 module.exports = createResizeJobPublisher;

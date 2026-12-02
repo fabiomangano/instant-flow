@@ -177,4 +177,31 @@ describe('resize job recovery', function() {
     await second;
     assert.strictEqual(record.resizePublishAt, null);
   });
+
+  it('waits for the active publication on shutdown without claiming another job', async function() {
+    storeInstant({});
+    storeInstant({});
+    let confirm;
+    publish = () => new Promise(resolve => { confirm = resolve; });
+    Object.defineProperty(Instant.db, 'readyState', {configurable: true, value: 1});
+    const stop = resizeJobs.startRecovery();
+
+    try {
+      await new Promise(resolve => setImmediate(resolve));
+      let drained = false;
+      const stopping = stop().then(() => { drained = true; });
+      await new Promise(resolve => setImmediate(resolve));
+      assert.strictEqual(drained, false);
+
+      confirm();
+      await stopping;
+      assert.strictEqual(published.length, 1);
+      assert.strictEqual(records[0].resizePublishAt, null);
+      assert.strictEqual(records[1].resizePublishAt, undefined);
+    } finally {
+      if (confirm) confirm();
+      await stop();
+      delete Instant.db.readyState;
+    }
+  });
 });

@@ -37,6 +37,8 @@ Run test:
 ```
 npm run start-test
 ```
+The MongoDB integration tests use a temporary database. Set `TEST_MONGODB_SERVER_URL` when running them outside Docker Compose.
+
 Code coverage:
 ```
 npm run coverage

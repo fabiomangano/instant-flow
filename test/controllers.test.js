@@ -1,83 +1,61 @@
 require('dotenv').config();
+const {randomBytes} = require('crypto');
 const chai = require('chai');
 const chaiHttp = require('chai-http');
-const Instant = require('../src/models/instant');
 const mongoose = require('mongoose');
-const app = require('../src/server');
+const createApp = require('../src/createApp');
+const Instant = require('../src/models/instant');
 
-chai.should();
+const {expect} = chai;
 chai.use(chaiHttp);
 
-describe('Instant API', function() {
-  beforeEach(function(done) {
-    Instant.deleteMany({}, (err) => {
-      if (err) console.log(err);
-      done();
-    });
+describe('Instant API with MongoDB', function() {
+  let app;
+  let dbName;
+
+  before(async function() {
+    const url = process.env.TEST_MONGODB_SERVER_URL;
+    if (!url) this.skip();
+
+    dbName = `instants_test_${randomBytes(8).toString('hex')}`;
+    await mongoose.connect(url, {dbName, useNewUrlParser: true, useUnifiedTopology: true});
+    app = createApp({serverUrl: 'http://example.test', resizeJobs: {}});
   });
 
-  after(function(done) {
-    mongoose.connection.close();
-    done();
+  after(async function() {
+    if (!dbName) return;
+    try {
+      if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+    } finally {
+      await mongoose.disconnect();
+    }
   });
 
-  describe('GET all instants', function() {
-    it('should correctly respond with an empty array', function(done) {
-      chai.request(app)
-        .get('/api/v1/instants')
-        .end((err, res) => {
-          if (err) console.log(err);
-          res.should.have.status(200);
-          res.body.should.be.a('array');
-          res.body.length.should.be.eql(0);
-          done();
-        });
-    });
+  it('returns an empty feed for a new database', async function() {
+    const response = await chai.request(app).get('/api/v1/instants');
+    expect(response).to.have.status(200);
+    expect(response.body).to.deep.equal([]);
   });
 
-  describe('POST instant', function() {
-    it('it should not POST an instant without file', function(done) {
-      const newInstant = {
-        name: 'Amazing image title',
-        createdBy: 'Fabio',
-      };
-      chai.request(app)
-        .post('/api/v1/instants')
-        .send(newInstant)
-        .end((err, res) => {
-          if (err) console.log(err);
-          res.should.have.status(400);
-          res.body.should.be.a('object');
-          res.body.should.have.property('message');
-          done();
-        });
-    });
+  it('rejects a creation request without a file', async function() {
+    const response = await chai.request(app).post('/api/v1/instants').send({name: 'Photo', createdBy: 'Test'});
+    expect(response).to.have.status(400);
+    expect(response.body).to.have.property('message');
   });
 
-  describe('GET single instant', function() {
-    it('should correctly respond', async function() {
-
-      let savedInstant;
-
-      const newInstant = new Instant({
-        status: 'Done',
-        uploaded: 'http:/localhost:3000/photos-original/photo-1574427664032.jpg',
-        name: 'Amazing image title',
-        createdBy: 'Fabio',
-        weight: 73159,
-        height: 140,
-        width: 140,
-      });
-
-      savedInstant = await newInstant.save();
-
-      chai.request(app)
-        .get(`/api/v1/instants/${savedInstant._id}`)
-        .end((err, res) => {
-          if (err) console.log(err);
-          res.should.have.status(200);
-          res.body.should.be.a('object');
-        });
+  it('returns an instant saved in MongoDB', async function() {
+    const saved = await Instant.create({
+      status: 'Done',
+      uploaded: 'http://example.test/photos-original/photo-1574427664032.jpg',
+      name: 'Photo',
+      createdBy: 'Test',
+      weight: 73159,
+      height: 140,
+      width: 140,
     });
+
+    const response = await chai.request(app).get(`/api/v1/instants/${saved._id}`);
+    expect(response).to.have.status(200);
+    expect(response.body).to.include({_id: saved.id, name: 'Photo', status: 'Done'});
   });
 });

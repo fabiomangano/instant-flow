@@ -81,7 +81,13 @@ function createResizeConsumer(serverUrl, channel) {
 function run(url, queueName, serverUrl) {
   let stopped = false;
   let timer;
-  let closeConnection;
+  let activeConnection;
+  let consumerTag;
+  let connecting;
+  let shutdown;
+  let markReady;
+  const ready = new Promise(resolve => { markReady = resolve; });
+  const inFlight = new Set();
 
   async function connect() {
     let reconnectScheduled = false;
@@ -90,7 +96,7 @@ function run(url, queueName, serverUrl) {
     function reconnect() {
       if (stopped || reconnectScheduled) return;
       reconnectScheduled = true;
-      timer = setTimeout(connect, RECONNECT_DELAY_MS).unref();
+      timer = setTimeout(() => { connecting = connect(); }, RECONNECT_DELAY_MS).unref();
     }
 
     try {
@@ -101,18 +107,27 @@ function run(url, queueName, serverUrl) {
         return;
       }
 
-      closeConnection = close;
+      activeConnection = connection;
+      consumerTag = undefined;
       await channel.prefetch(1);
       const consumeResizeJob = createResizeConsumer(serverUrl, channel);
-      await channel.consume(queueName, msg => {
+      const subscription = await channel.consume(queueName, msg => {
         if (!msg) {
-          reconnect();
-          return close();
+          if (!stopped) {
+            reconnect();
+            return close();
+          }
+          return;
         }
-        return consumeResizeJob(msg).catch(err => {
+        if (stopped) return;
+        const processing = consumeResizeJob(msg).catch(err => {
           console.error('Could not settle resize job delivery', err);
         });
+        inFlight.add(processing);
+        return processing.then(() => inFlight.delete(processing));
       });
+      consumerTag = subscription.consumerTag;
+      markReady();
     } catch (err) {
       if (connection) connection.close();
       if (stopped) return;
@@ -121,12 +136,31 @@ function run(url, queueName, serverUrl) {
     }
   }
 
-  connect();
-  return async function stop() {
+  async function drain() {
+    await connecting;
+    const connection = activeConnection;
+    if (connection && consumerTag) {
+      try {
+        await connection.channel.cancel(consumerTag);
+      } catch (err) {
+        console.error('Could not cancel resize consumer subscription', err);
+      }
+    }
+    await Promise.all(inFlight);
+    if (connection) await connection.close();
+  }
+
+  function stop() {
+    if (shutdown) return shutdown;
     stopped = true;
     clearTimeout(timer);
-    if (closeConnection) await closeConnection();
-  };
+    markReady();
+    shutdown = drain();
+    return shutdown;
+  }
+
+  connecting = connect();
+  return {ready, stop};
 }
 
 module.exports = {

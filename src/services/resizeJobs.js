@@ -52,8 +52,8 @@ function createResizeJobs(publishResizeJob) {
     return instant;
   }
 
-  async function recoverPending() {
-    for (let count = 0; count < RECOVERY_BATCH_SIZE; count++) {
+  async function recoverPending(shouldStop = () => false) {
+    for (let count = 0; count < RECOVERY_BATCH_SIZE && !shouldStop(); count++) {
       const now = new Date();
       const leaseUntil = new Date(now.getTime() + PUBLISH_LEASE_MS);
       // Missing means a legacy upload. Null means RabbitMQ confirmed publication.
@@ -76,21 +76,24 @@ function createResizeJobs(publishResizeJob) {
   function startRecovery() {
     let timer;
     let stopped = false;
+    let active = recover();
 
     async function recover() {
       try {
-        if (Instant.db.readyState === 1) await recoverPending();
+        if (Instant.db.readyState === 1) await recoverPending(() => stopped);
       } catch (err) {
         console.error('Could not recover pending resize jobs', err);
       }
 
-      if (!stopped) timer = setTimeout(recover, RECOVERY_INTERVAL_MS).unref();
+      if (!stopped) {
+        timer = setTimeout(() => { active = recover(); }, RECOVERY_INTERVAL_MS).unref();
+      }
     }
 
-    recover();
-    return function stopRecovery() {
+    return async function stopRecovery() {
       stopped = true;
       clearTimeout(timer);
+      await active;
     };
   }
 

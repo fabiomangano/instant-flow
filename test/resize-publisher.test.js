@@ -14,6 +14,7 @@ function waitForPublishes() {
 describe('resize publisher', function() {
   let connections;
   let publish;
+  let close;
 
   beforeEach(function() {
     connections = [];
@@ -32,16 +33,20 @@ describe('resize publisher', function() {
       connection.createConfirmChannel = async() => channel;
       connection.close = async() => {
         broker.closeCalls++;
+        channel.emit('close');
         connection.emit('close');
       };
 
       connections.push(broker);
       return connection;
     };
-    publish = createResizeJobPublisher('amqp://test', queueName);
+    const publisher = createResizeJobPublisher('amqp://test', queueName);
+    publish = publisher.publish;
+    close = publisher.close;
   });
 
-  afterEach(function() {
+  afterEach(async function() {
+    await close();
     amqp.connect = originalConnect;
   });
 
@@ -134,5 +139,16 @@ describe('resize publisher', function() {
     connections[0].messages[0].confirm(null);
     await next;
     assert.strictEqual(attempts, 2);
+  });
+
+  it('closes the live channel and rejects future publishes', async function() {
+    const publishing = assert.rejects(publish(job), /channel closed/);
+    await waitForPublishes();
+    await close();
+    await publishing;
+
+    await assert.rejects(publish(job), /publisher is closed/);
+    assert.strictEqual(connections.length, 1);
+    assert.strictEqual(connections[0].closeCalls, 1);
   });
 });

@@ -1,18 +1,11 @@
 const mongoose = require('mongoose');
 
-function run(url) {
-  mongoose
-    .connect(
-      url,
-      {
-        useNewUrlParser: true,
-        useUnifiedTopology: true,
-      },
-    )
-    .then(() => {})
-    .catch(err => console.log(err));
+function connect(url) {
+  return mongoose.connect(url, {useNewUrlParser: true, useUnifiedTopology: true});
 }
 
-module.exports = {
-  run,
-};
+function disconnect() {
+  return mongoose.disconnect();
+}
+
+module.exports = {connect, disconnect};

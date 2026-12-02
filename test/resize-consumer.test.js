@@ -27,6 +27,7 @@ describe('resize consumer', function() {
   let events;
   let settlements;
   let writeError;
+  let writeGate;
   let updateError;
 
   beforeEach(async function() {
@@ -34,6 +35,7 @@ describe('resize consumer', function() {
     events = [];
     settlements = [];
     writeError = null;
+    writeGate = null;
     updateError = null;
     onSubscribe = null;
 
@@ -45,7 +47,9 @@ describe('resize consumer', function() {
           events.push(`consume ${queue}`);
           consume = callback;
           if (onSubscribe) onSubscribe();
+          return {consumerTag: 'resize-consumer'};
         },
+        cancel: async tag => events.push(`cancel ${tag}`),
         ack: msg => settlements.push({msg, type: 'ack', status: instant.status}),
         nack: (msg, allUpTo, requeue) => {
           settlements.push({msg, type: 'nack', allUpTo, requeue, status: instant.status});
@@ -58,7 +62,10 @@ describe('resize consumer', function() {
       }
       closeBrokerConnection = disconnect;
       connection.createChannel = async() => channel;
-      connection.close = async() => disconnect();
+      connection.close = async() => {
+        events.push('close connection');
+        disconnect();
+      };
       return connection;
     };
 
@@ -79,12 +86,14 @@ describe('resize consumer', function() {
       async writeAsync() {
         events.push('write thumbnail');
         if (writeError) throw writeError;
+        await writeGate;
       },
     });
     console.error = () => {};
 
-    stop = run('amqp://test', 'resize', 'http://example.test');
-    await new Promise(resolve => setImmediate(resolve));
+    const consumer = run('amqp://test', 'resize', 'http://example.test');
+    stop = consumer.stop;
+    await consumer.ready;
   });
 
   afterEach(async function() {
@@ -206,7 +215,7 @@ describe('resize consumer', function() {
     await consume(incomplete);
     await consume(null);
 
-    assert.deepStrictEqual(events, ['prefetch 1', 'consume resize']);
+    assert.deepStrictEqual(events, ['prefetch 1', 'consume resize', 'close connection']);
     assert.deepStrictEqual(settlements, [
       {msg: malformed, type: 'nack', allUpTo: false, requeue: false, status: 'Pending'},
       {msg: incomplete, type: 'nack', allUpTo: false, requeue: false, status: 'Pending'},
@@ -223,5 +232,23 @@ describe('resize consumer', function() {
     const msg = delivery();
     await consume(msg);
     assert.deepStrictEqual(settlements, [{msg, type: 'ack', status: 'Done'}]);
+  });
+
+  it('cancels the subscription and waits for an active job before closing', async function() {
+    let finishWrite;
+    writeGate = new Promise(resolve => { finishWrite = resolve; });
+    const msg = delivery();
+    const active = consume(msg);
+    await new Promise(resolve => setImmediate(resolve));
+
+    const stopping = stop();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepStrictEqual(events, ['prefetch 1', 'consume resize', 'write thumbnail', 'cancel resize-consumer']);
+    assert.deepStrictEqual(settlements, []);
+
+    finishWrite();
+    await Promise.all([active, stopping]);
+    assert.deepStrictEqual(settlements, [{msg, type: 'ack', status: 'Done'}]);
+    assert.strictEqual(events[events.length - 1], 'close connection');
   });
 });

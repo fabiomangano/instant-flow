@@ -1,11 +1,10 @@
 version: '2.1'
 services:
   server:
+    environment:
+      TEST_MONGODB_SERVER_URL: mongodb://mongo:27017
     build:
       dockerfile: ./docker/dockerfile.test
     volumes:
       - ./:/app
-    command: ./node_modules/.bin/mocha ./test/*.test.js --watch --recursive 
- 
-
-   
+    command: ./node_modules/.bin/mocha ./test/*.test.js --watch --recursive
