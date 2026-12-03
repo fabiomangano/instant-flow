@@ -4,8 +4,6 @@ A lightweight backend service for a mobile application that allows users to crea
 
 The application exposes a REST API for uploading photos, creating instants, and retrieving individual instants or the entire collection. Image processing is handled asynchronously through RabbitMQ.
 
-For the complete project requirements, refer to the [original assignment](./bandyer-assignment.pdf).
-
 ## Features
 
 - RESTful API for creating and retrieving instants.
