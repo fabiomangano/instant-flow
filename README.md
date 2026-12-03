@@ -1,4 +1,4 @@
-# Instants App — Backend
+# Instants App
 
 A lightweight backend service for a mobile application that allows users to create and retrieve photo-based instants.
 
