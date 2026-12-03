@@ -1,8 +1,12 @@
 .dockerignore
 .gitignore
+.git
+node_modules/
 README.md
 ext_resource/
 .editorconfig
 .eslintrc.json
-
-
+src/uploads/*
+!src/uploads/.gitignore
+src/instants/*
+!src/instants/.gitignore

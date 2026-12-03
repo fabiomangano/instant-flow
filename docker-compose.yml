@@ -1,45 +1,38 @@
-version: '2.1'
 services:
   server:
     build:
       context: .
+      dockerfile: docker/Dockerfile
     env_file:
       - ./dev.env
     ports:
-      - 3000:3000    
+      - "3000:3000"
     depends_on:
       mongo:
-          condition: service_healthy
+        condition: service_healthy
       rabbitmq:
-          condition: service_healthy   
+        condition: service_healthy
   mongo:
     container_name: mongo
     image: mongo
     logging:
-      driver: none 
+      driver: none
     ports:
-     - 27017:27017
+      - "27017:27017"
     healthcheck:
-     test: exit 0
+      test: ["CMD", "mongosh", "--quiet", "--eval", "if (!db.adminCommand({ ping: 1 }).ok) quit(1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   rabbitmq:
     container_name: rabbitmq
     image: rabbitmq:alpine
     logging:
-      driver: none 
+      driver: none
     ports:
-     - 5672:5672
+      - "5672:5672"
     healthcheck:
-      test: exit 0 
-
-     
-
-
-
-
-
-
-
-
-
-
-
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 12

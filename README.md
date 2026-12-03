@@ -28,29 +28,23 @@ The application exposes a REST API for uploading photos, creating instants, and 
 
 ### Prerequisites
 
-Make sure the following tools are installed on your machine:
+Install the tools you need for your workflow.
 
-- [Node.js](https://nodejs.org/)
-- [Docker](https://www.docker.com/products/docker-desktop/)
+- [Node.js 24 LTS](https://nodejs.org/) for running commands locally
+- [Docker with Compose](https://www.docker.com/products/docker-desktop/) for running the stack in containers
 
 ### Installation
 
-Clone the repository:
+Clone the repository.
 
 ```bash
-git clone git@github.com:fabiomangano/bandyer-project.git
-cd bandyer-project
-```
-
-Install the project dependencies:
-
-```bash
-npm install
+git clone git@github.com:fabiomangano/instants-app.git
+cd instants-app
 ```
 
 ### Running Locally
 
-Start the application in development mode:
+Start the application in development mode. Docker installs the dependencies from the lockfile during the build.
 
 ```bash
 npm run start-dev
@@ -80,7 +74,15 @@ A MongoDB client, such as [MongoDB Compass](https://www.mongodb.com/products/too
 
 ## Testing
 
-Run the automated test suite:
+Run lint and the test suite locally.
+
+```bash
+npm ci
+npm run lint
+npm test
+```
+
+Run the test suite with MongoDB in Docker Compose.
 
 ```bash
 npm run start-test
@@ -88,7 +90,7 @@ npm run start-test
 
 MongoDB integration tests use a temporary database.
 
-When running the tests outside Docker Compose, configure the `TEST_MONGODB_SERVER_URL` environment variable.
+Set `TEST_MONGODB_SERVER_URL` to include MongoDB integration tests in a local run.
 
 ### Code Coverage
 

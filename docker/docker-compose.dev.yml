@@ -1,23 +1,7 @@
-version: '2.1'
 services:
   server:
     build:
-      dockerfile: ./docker/dockerfile.dev 
+      target: development
     volumes:
-      - ./:/app
-    command: ./node_modules/nodemon/bin/nodemon.js src/server.js
-      
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+      - ./src:/app/src
+    command: ["node", "--watch", "src/server.js"]
