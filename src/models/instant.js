@@ -3,8 +3,6 @@ const Schema = mongoose.Schema;
 
 const {INSTANT_STATUS} = require('../config');
 
-let InstantSchema = null;
-
 // Instant schema definition
 const instantSchema = new Schema(
   {
@@ -67,21 +65,4 @@ instantSchema.set('toJSON', {
   },
 });
 
-// Sets the createdAt parameter equal to the current time
-instantSchema.pre('save', next => {
-  if (!this.createdAt) {
-    this.createdAt = new Date();
-  }
-  next();
-});
-
-// to avoid OverwriteModelError
-// https://github.com/kriasoft/react-starter-kit/issues/1418
-try {
-  InstantSchema = mongoose.model('instant', instantSchema);
-} catch (e) {
-  InstantSchema = mongoose.model('instant');
-}
-
-// Exports the InstantSchema for use elsewhere.
-module.exports = InstantSchema;
+module.exports = mongoose.models.instant || mongoose.model('instant', instantSchema);

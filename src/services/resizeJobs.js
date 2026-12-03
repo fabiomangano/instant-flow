@@ -65,7 +65,6 @@ function createResizeJobs(publishResizeJob) {
         ],
       }, {$set: {resizePublishAt: leaseUntil}}, {
         sort: {resizePublishAt: 1, _id: 1},
-        useFindAndModify: false,
       }).select('+uploadFilename').lean();
       if (!instant) return;
 

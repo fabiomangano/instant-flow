@@ -14,7 +14,7 @@ services:
         condition: service_healthy
   mongo:
     container_name: mongo
-    image: mongo
+    image: mongo:9.0.8
     logging:
       driver: none
     ports:
@@ -26,7 +26,7 @@ services:
       retries: 12
   rabbitmq:
     container_name: rabbitmq
-    image: rabbitmq:alpine
+    image: rabbitmq:4.4.1-alpine
     logging:
       driver: none
     ports:

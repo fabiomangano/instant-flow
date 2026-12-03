@@ -82,15 +82,13 @@ npm run lint
 npm test
 ```
 
-Run the test suite with MongoDB in Docker Compose.
+Run the integration tests with MongoDB and RabbitMQ in Docker Compose.
 
 ```bash
 npm run start-test
 ```
 
-MongoDB integration tests use a temporary database.
-
-Set `TEST_MONGODB_SERVER_URL` to include MongoDB integration tests in a local run.
+Integration tests use a temporary database and a dedicated RabbitMQ queue. Set `TEST_MONGODB_SERVER_URL` to include the MongoDB tests in a local run, and `TEST_RABBITMQ_SERVER_URL` to exercise the full upload and thumbnail flow.
 
 ### Code Coverage
 

@@ -2,6 +2,7 @@ services:
   server:
     environment:
       TEST_MONGODB_SERVER_URL: mongodb://mongo:27017
+      TEST_RABBITMQ_SERVER_URL: amqp://rabbitmq:5672
     build:
       target: development
     volumes:

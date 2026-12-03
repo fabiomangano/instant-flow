@@ -8,6 +8,24 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:9.0.8
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'if (!db.adminCommand({ ping: 1 }).ok) quit(1)'"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      rabbitmq:
+        image: rabbitmq:4.4.1-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: instants_test
+          RABBITMQ_DEFAULT_PASS: instants_test
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,3 +37,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+        env:
+          TEST_MONGODB_SERVER_URL: mongodb://127.0.0.1:27017
+          TEST_RABBITMQ_SERVER_URL: amqp://instants_test:instants_test@127.0.0.1:5672
