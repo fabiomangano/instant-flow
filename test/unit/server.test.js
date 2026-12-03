@@ -1,9 +1,9 @@
-const assert = require('assert');
-const EventEmitter = require('events');
+const assert = require('node:assert');
+const EventEmitter = require('node:events');
 const express = require('express');
-const mongo = require('../src/mongoose/init');
-const consumer = require('../src/rabbitmq/client');
-const startServer = require('../src/server');
+const mongo = require('../../src/infrastructure/mongo');
+const resizeWorker = require('../../src/features/instants/resize-worker');
+const startServer = require('../../src/server');
 
 const config = {
   port: 0,
@@ -14,7 +14,7 @@ const config = {
 };
 const originalConnect = mongo.connect;
 const originalDisconnect = mongo.disconnect;
-const originalRun = consumer.run;
+const originalStartResizeWorker = resizeWorker.startResizeWorker;
 const originalListen = express.application.listen;
 
 function deferred() {
@@ -56,7 +56,7 @@ describe('server lifecycle', function() {
       return mongoReady.promise;
     };
     mongo.disconnect = async() => { events.push('disconnect MongoDB'); };
-    consumer.run = (url, queue, serverUrl) => {
+    resizeWorker.startResizeWorker = (url, queue, serverUrl) => {
       events.push(['subscribe RabbitMQ', url, queue, serverUrl]);
       return {
         ready: consumerReady.promise,
@@ -92,7 +92,7 @@ describe('server lifecycle', function() {
     if (runtime) await runtime.stop();
     mongo.connect = originalConnect;
     mongo.disconnect = originalDisconnect;
-    consumer.run = originalRun;
+    resizeWorker.startResizeWorker = originalStartResizeWorker;
     express.application.listen = originalListen;
   });
 

@@ -108,6 +108,12 @@ npm start
 
 ## Architectural Considerations
 
+- `src/features/instants` contains the routes, controller, service, model, and photo processing.
+- `src/infrastructure` contains the MongoDB and RabbitMQ adapters.
+- `src/app.js` assembles Express and `src/server.js` manages startup and shutdown.
+- `test/unit` contains unit tests and `test/integration` exercises the HTTP API and the full upload flow.
+- `src/uploads` and `src/instants` hold uploaded originals and generated thumbnails.
+
 This project was developed as a simplified implementation of a backend service for a real-world mobile application.
 
 Several architectural decisions were intentionally made to keep the implementation lightweight and focused on the original assignment requirements.

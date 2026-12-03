@@ -1,7 +1,8 @@
-const path = require('path');
-const {URL} = require('url');
-const Instant = require('../models/instant');
-const {INSTANT_STATUS, PUBLIC_ORIGINAL_PHOTO_FOLDER, UPLOADS_FOLDER} = require('../config');
+const path = require('node:path');
+const {URL} = require('node:url');
+const {PUBLIC_ORIGINAL_PHOTO_FOLDER, UPLOADS_FOLDER} = require('../../config');
+const Instant = require('./model');
+const {INSTANT_STATUS} = require('./status');
 
 const PUBLISH_LEASE_MS = 60 * 1000;
 const RECOVERY_INTERVAL_MS = 10 * 1000;

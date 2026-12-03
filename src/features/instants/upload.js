@@ -1,11 +1,11 @@
-const {randomBytes} = require('crypto');
-const fs = require('fs');
-const path = require('path');
+const {randomBytes} = require('node:crypto');
+const {writeFile} = require('node:fs/promises');
+const path = require('node:path');
 const Jimp = require('jimp');
 const exifParser = require('exif-parser');
 const multer = require('multer');
-const {UPLOADS_FOLDER} = require('../config');
-const {HttpError} = require('./httpErrors');
+const {UPLOADS_FOLDER} = require('../../config');
+const {HttpError} = require('../../http/errors');
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 25 * 1000 * 1000;
@@ -77,7 +77,7 @@ async function saveUpload(buffer) {
   }
 
   const filename = `photo-${randomBytes(16).toString('hex')}.${extension}`;
-  await fs.promises.writeFile(path.join('src', UPLOADS_FOLDER, filename), buffer, {flag: 'wx'});
+  await writeFile(path.join('src', UPLOADS_FOLDER, filename), buffer, {flag: 'wx'});
 
   const {GPSLatitude, GPSLongitude} = tags;
   return {

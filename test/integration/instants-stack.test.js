@@ -1,18 +1,18 @@
 require('dotenv').config();
-const {randomBytes} = require('crypto');
-const fs = require('fs').promises;
-const path = require('path');
-const {setTimeout: delay} = require('timers/promises');
+const {randomBytes} = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {setTimeout: delay} = require('node:timers/promises');
 const amqp = require('amqplib');
 const chai = require('chai');
 const chaiHttp = require('chai-http');
 const Jimp = require('jimp');
 const mongoose = require('mongoose');
-const createApp = require('../src/createApp');
-const Instant = require('../src/models/instant');
-const createResizeJobPublisher = require('../src/rabbitmq/createResizeJobPublisher');
-const {run: runConsumer} = require('../src/rabbitmq/client');
-const createResizeJobs = require('../src/services/resizeJobs');
+const createApp = require('../../src/app');
+const Instant = require('../../src/features/instants/model');
+const createResizeJobs = require('../../src/features/instants/resize-jobs');
+const {startResizeWorker} = require('../../src/features/instants/resize-worker');
+const createResizeJobPublisher = require('../../src/infrastructure/rabbitmq/resize-job-publisher');
 
 const {expect} = chai;
 chai.use(chaiHttp);
@@ -85,7 +85,7 @@ describe('Instant API with MongoDB', function() {
 
     try {
       admin = await broker.createChannel();
-      worker = runConsumer(url, queueName, serverUrl);
+      worker = startResizeWorker(url, queueName, serverUrl);
       await worker.ready;
       const application = createApp({
         serverUrl,

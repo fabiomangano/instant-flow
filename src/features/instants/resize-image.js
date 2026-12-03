@@ -1,15 +1,13 @@
 const Jimp = require('jimp');
 
-const {
-  RESIZED_PHOTO_FOLDER,
-  MAX_THUMBNAIL_WIDTH,
-  MAX_THUMBNAIL_HEIGHT,
-} = require('../config');
+const {RESIZED_PHOTO_FOLDER} = require('../../config');
+
+const MAX_THUMBNAIL_SIZE = 140;
 
 async function resizeImage({uploadedPath, filename}) {
   const image = await Jimp.read(uploadedPath);
   const {width: originalWidth, height: originalHeight} = image.bitmap;
-  const scale = Math.min(1, MAX_THUMBNAIL_WIDTH / originalWidth, MAX_THUMBNAIL_HEIGHT / originalHeight);
+  const scale = Math.min(1, MAX_THUMBNAIL_SIZE / originalWidth, MAX_THUMBNAIL_SIZE / originalHeight);
   if (scale < 1) {
     image.resize(
       Math.max(1, Math.round(originalWidth * scale)),

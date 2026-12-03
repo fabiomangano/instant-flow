@@ -1,6 +1,6 @@
-const assert = require('assert');
-const Instant = require('../src/models/instant');
-const createResizeJobs = require('../src/services/resizeJobs');
+const assert = require('node:assert');
+const Instant = require('../../src/features/instants/model');
+const createResizeJobs = require('../../src/features/instants/resize-jobs');
 
 const originalCreate = Instant.create;
 const originalFindOneAndUpdate = Instant.findOneAndUpdate;

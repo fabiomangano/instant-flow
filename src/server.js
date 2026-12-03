@@ -1,9 +1,10 @@
-const {once} = require('events');
-const createApp = require('./createApp');
-const mongoose = require('./mongoose/init');
-const RMQConsumer = require('./rabbitmq/client');
-const createResizeJobPublisher = require('./rabbitmq/createResizeJobPublisher');
-const createResizeJobs = require('./services/resizeJobs');
+const {once} = require('node:events');
+const createApp = require('./app');
+const {readServerConfig} = require('./config');
+const createResizeJobs = require('./features/instants/resize-jobs');
+const resizeWorker = require('./features/instants/resize-worker');
+const mongo = require('./infrastructure/mongo');
+const createResizeJobPublisher = require('./infrastructure/rabbitmq/resize-job-publisher');
 
 const STARTUP_TIMEOUT_MS = 30 * 1000;
 const SHUTDOWN_TIMEOUT_MS = 8 * 1000;
@@ -25,7 +26,7 @@ function startServer({port, mongoUrl, rabbitmqUrl, queueName, serverUrl}) {
   let consumer;
   let stopRecovery;
   let shutdown;
-  const mongoReady = Promise.resolve().then(() => mongoose.connect(mongoUrl));
+  const mongoReady = Promise.resolve().then(() => mongo.connect(mongoUrl));
 
   async function closeResources() {
     const drained = await Promise.allSettled([
@@ -34,7 +35,7 @@ function startServer({port, mongoUrl, rabbitmqUrl, queueName, serverUrl}) {
       consumer && consumer.stop(),
     ]);
     await mongoReady.catch(() => {});
-    const closed = await Promise.allSettled([publisher.close(), mongoose.disconnect()]);
+    const closed = await Promise.allSettled([publisher.close(), mongo.disconnect()]);
     const failure = [...drained, ...closed].find(result => result.status === 'rejected');
     if (failure) throw failure.reason;
   }
@@ -48,7 +49,7 @@ function startServer({port, mongoUrl, rabbitmqUrl, queueName, serverUrl}) {
     await mongoReady;
     if (shutdown) return;
 
-    consumer = RMQConsumer.run(rabbitmqUrl, queueName, serverUrl);
+    consumer = resizeWorker.startResizeWorker(rabbitmqUrl, queueName, serverUrl);
     await consumer.ready;
     if (shutdown) return;
 
@@ -71,26 +72,9 @@ function startServer({port, mongoUrl, rabbitmqUrl, queueName, serverUrl}) {
   return {ready, stop};
 }
 
-function readConfig(env) {
-  const required = ['MONGODB_SERVER_URL', 'RABBITMQ_SERVER_URL', 'RESIZE_IMAGE_QUEUE_NAME', 'SERVER_URL'];
-  const missing = required.filter(key => !env[key] || !env[key].trim());
-  if (missing.length) throw new Error(`Missing server configuration: ${missing.join(', ')}`);
-
-  const port = Number(env.SERVER_PORT || 3000);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid SERVER_PORT');
-
-  return {
-    port,
-    mongoUrl: env.MONGODB_SERVER_URL,
-    rabbitmqUrl: env.RABBITMQ_SERVER_URL,
-    queueName: env.RESIZE_IMAGE_QUEUE_NAME,
-    serverUrl: env.SERVER_URL,
-  };
-}
-
 function main() {
   require('dotenv').config();
-  const {ready, stop} = startServer(readConfig(process.env));
+  const {ready, stop} = startServer(readServerConfig(process.env));
   let shutdownStarted = false;
 
   const startupTimer = setTimeout(() => {

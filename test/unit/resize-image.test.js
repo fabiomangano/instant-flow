@@ -1,11 +1,11 @@
-const assert = require('assert');
-const fs = require('fs').promises;
-const os = require('os');
-const path = require('path');
+const assert = require('node:assert');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
 const Jimp = require('jimp');
-const {resizeImage} = require('../src/utils');
+const {resizeImage} = require('../../src/features/instants/resize-image');
 
-const uploadedPath = path.join(__dirname, '../ext_resource/test.jpg');
+const uploadedPath = path.join(__dirname, '../../ext_resource/test.jpg');
 const filename = 'thumbnail.jpg';
 const originalWrite = Jimp.prototype.write;
 

@@ -1,12 +1,9 @@
-const createConnection = require('./connection');
-const Instant = require('../models/instant');
-const {
-  PUBLIC_PHOTO_FOLDER,
-  INSTANT_STATUS,
-} = require('../config');
-const {
-  resizeImage,
-} = require('../utils');
+const {isObjectIdOrHexString} = require('mongoose');
+const {PUBLIC_PHOTO_FOLDER} = require('../../config');
+const openConsumerConnection = require('../../infrastructure/rabbitmq/consumer-connection');
+const Instant = require('./model');
+const {resizeImage} = require('./resize-image');
+const {INSTANT_STATUS} = require('./status');
 
 const STATUS_RETRY_DELAY_MS = 1000;
 const RECONNECT_DELAY_MS = 5000;
@@ -14,7 +11,7 @@ const RECONNECT_DELAY_MS = 5000;
 function parseResizeJob(msg) {
   const {id, uploadedPath, filename} = JSON.parse(msg.content.toString());
   if (
-    typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id) ||
+    typeof id !== 'string' || !isObjectIdOrHexString(id) ||
     typeof uploadedPath !== 'string' || !uploadedPath ||
     typeof filename !== 'string' || !filename
   ) {
@@ -78,7 +75,7 @@ function createResizeConsumer(serverUrl, channel) {
   };
 }
 
-function run(url, queueName, serverUrl) {
+function startResizeWorker(url, queueName, serverUrl) {
   let stopped = false;
   let timer;
   let activeConnection;
@@ -100,7 +97,7 @@ function run(url, queueName, serverUrl) {
     }
 
     try {
-      connection = await createConnection(url, queueName, reconnect);
+      connection = await openConsumerConnection(url, queueName, reconnect);
       const {channel, close} = connection;
       if (stopped) {
         await close();
@@ -164,5 +161,5 @@ function run(url, queueName, serverUrl) {
 }
 
 module.exports = {
-  run,
+  startResizeWorker,
 };

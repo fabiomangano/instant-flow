@@ -1,9 +1,8 @@
 const mongoose = require('mongoose');
-const Schema = mongoose.Schema;
+const {Schema} = mongoose;
 
-const {INSTANT_STATUS} = require('../config');
+const {INSTANT_STATUS} = require('./status');
 
-// Instant schema definition
 const instantSchema = new Schema(
   {
     name: {

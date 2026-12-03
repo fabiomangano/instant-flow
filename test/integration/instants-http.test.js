@@ -1,12 +1,12 @@
-const assert = require('assert');
-const fs = require('fs').promises;
-const os = require('os');
-const path = require('path');
+const assert = require('node:assert');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
 const chai = require('chai');
 const chaiHttp = require('chai-http');
 const Jimp = require('jimp');
-const createApp = require('../src/createApp');
-const Instant = require('../src/models/instant');
+const createApp = require('../../src/app');
+const Instant = require('../../src/features/instants/model');
 
 chai.use(chaiHttp);
 

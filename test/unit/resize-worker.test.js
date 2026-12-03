@@ -1,9 +1,9 @@
-const assert = require('assert');
-const EventEmitter = require('events');
+const assert = require('node:assert');
+const EventEmitter = require('node:events');
 const amqp = require('amqplib');
 const Jimp = require('jimp');
-const Instant = require('../src/models/instant');
-const {run} = require('../src/rabbitmq/client');
+const Instant = require('../../src/features/instants/model');
+const {startResizeWorker} = require('../../src/features/instants/resize-worker');
 
 const id = '5dd032b0d54554007a3ed2e6';
 const job = {id, uploadedPath: 'src/uploads/photo.jpg', filename: 'photo.jpg'};
@@ -91,7 +91,7 @@ describe('resize consumer', function() {
     });
     console.error = () => {};
 
-    const consumer = run('amqp://test', 'resize', 'http://example.test');
+    const consumer = startResizeWorker('amqp://test', 'resize', 'http://example.test');
     stop = consumer.stop;
     await consumer.ready;
   });

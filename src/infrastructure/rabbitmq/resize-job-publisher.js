@@ -1,4 +1,4 @@
-const {randomBytes} = require('crypto');
+const {randomBytes} = require('node:crypto');
 const amqp = require('amqplib');
 
 function createChannelPublisher(channel, queueName) {

@@ -1,7 +1,7 @@
-const assert = require('assert');
-const EventEmitter = require('events');
+const assert = require('node:assert');
+const EventEmitter = require('node:events');
 const amqp = require('amqplib');
-const createResizeJobPublisher = require('../src/rabbitmq/createResizeJobPublisher');
+const createResizeJobPublisher = require('../../src/infrastructure/rabbitmq/resize-job-publisher');
 
 const originalConnect = amqp.connect;
 const queueName = 'resize';
